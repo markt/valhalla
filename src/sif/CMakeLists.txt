@@ -8,6 +8,7 @@ endif()
 set(sources
   autocost.cc
   bicyclecost.cc
+  bicycle_pollution_cost.cc
   motorcyclecost.cc
   motorscootercost.cc
   nocost.cc
