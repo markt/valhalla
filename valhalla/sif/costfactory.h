@@ -5,6 +5,7 @@
 #include <valhalla/proto_conversions.h>
 #include <valhalla/sif/autocost.h>
 #include <valhalla/sif/bicyclecost.h>
+#include <valhalla/sif/bicycle_pollution_cost.h>
 #include <valhalla/sif/dynamiccost.h>
 #include <valhalla/sif/motorcyclecost.h>
 #include <valhalla/sif/motorscootercost.h>
@@ -33,7 +34,7 @@ public:
     Register(Costing::auto_, CreateAutoCost);
     // auto_data_fix was deprecated
     // auto_shorter was deprecated
-    Register(Costing::bicycle, CreateBicycleCost);
+    Register(Costing::bicycle, CreateBicyclePollutionCost);
     Register(Costing::bus, CreateBusCost);
     Register(Costing::taxi, CreateTaxiCost);
     Register(Costing::motor_scooter, CreateMotorScooterCost);
