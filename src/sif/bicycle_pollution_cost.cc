@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <string>
 
 using namespace valhalla::baldr;
@@ -21,30 +22,30 @@ namespace sif {
 // ---------------------------------------------------------------------------
 namespace {
 
-// Global singleton sidecar instance — loaded once on first use
+// Global singleton sidecar instance — loaded exactly once via std::call_once.
+// After loading, the unordered_map is immutable so concurrent reads are safe.
+std::once_flag g_sidecar_flag;
 PollutionSidecar g_sidecar;
 
 /**
- * Ensure the pollution sidecar file has been loaded.
+ * Ensure the pollution sidecar file has been loaded (thread-safe).
  * Checks POLLUTION_SIDECAR_PATH env var, falling back to a default path.
  * If loading fails, logs a warning and continues (Lookup will return 0).
  */
 void EnsureSidecarLoaded() {
-  if (g_sidecar.loaded()) {
-    return;
-  }
+  std::call_once(g_sidecar_flag, []() {
+    const char* env_path = std::getenv("POLLUTION_SIDECAR_PATH");
+    std::string path = env_path ? std::string(env_path) : "/workspace/pollution_costs.bin";
 
-  const char* env_path = std::getenv("POLLUTION_SIDECAR_PATH");
-  std::string path = env_path ? std::string(env_path) : "/workspace/pollution_costs.bin";
-
-  try {
-    g_sidecar.Load(path);
-    LOG_INFO("PollutionSidecar loaded: " + std::to_string(g_sidecar.size()) +
-             " edges from " + path);
-  } catch (const std::exception& e) {
-    LOG_WARN(std::string("PollutionSidecar failed to load: ") + e.what() +
-             " — pollution penalties will be zero");
-  }
+    try {
+      g_sidecar.Load(path);
+      LOG_INFO("PollutionSidecar loaded: " + std::to_string(g_sidecar.size()) +
+               " edges from " + path);
+    } catch (const std::exception& e) {
+      LOG_WARN(std::string("PollutionSidecar failed to load: ") + e.what() +
+               " -- pollution penalties will be zero");
+    }
+  });
 }
 
 /**
@@ -62,11 +63,14 @@ public:
     bicycle_cost_ = CreateBicycleCost(costing);
 
     // Read pollution factor from environment (default 1.0, clamped to [0, 10])
+    // TODO: Move pollution_factor to protobuf Costing.Options for per-request tuning.
+    // For now, process-global env var is sufficient for single-config deployments.
     const char* env_factor = std::getenv("POLLUTION_FACTOR");
     if (env_factor) {
       try {
         pollution_factor_ = std::stof(std::string(env_factor));
       } catch (...) {
+        LOG_WARN("Invalid POLLUTION_FACTOR value, using default 1.0");
         pollution_factor_ = 1.0f;
       }
     } else {
@@ -141,6 +145,9 @@ public:
     return Cost(base.cost + penalty, base.secs);
   }
 
+  // The base bicycle AStarCostFactor provides a valid lower bound for A*.
+  // The pollution penalty is additive and non-negative, so actual edge costs
+  // are always >= base costs. The heuristic remains admissible.
   float AStarCostFactor() const override {
     return bicycle_cost_->AStarCostFactor();
   }

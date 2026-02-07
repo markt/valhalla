@@ -45,8 +45,11 @@ public:
     uint32_t entry_count;
     file.read(reinterpret_cast<char*>(&entry_count), sizeof(entry_count));
     file.read(reinterpret_cast<char*>(&default_score_), sizeof(default_score_));
+    if (!file.good()) {
+      throw std::runtime_error("PollutionSidecar: truncated header in " + path);
+    }
 
-    // Read entries
+    // Read entries (binary format assumes little-endian host, matching GCP x86_64 deployment)
     scores_.clear();
     scores_.reserve(entry_count);
     for (uint32_t i = 0; i < entry_count; ++i) {
@@ -54,6 +57,10 @@ public:
       float score;
       file.read(reinterpret_cast<char*>(&graph_id), sizeof(graph_id));
       file.read(reinterpret_cast<char*>(&score), sizeof(score));
+      if (!file.good()) {
+        throw std::runtime_error("PollutionSidecar: truncated at entry " + std::to_string(i) +
+                                 "/" + std::to_string(entry_count) + " in " + path);
+      }
       scores_[graph_id] = score;
     }
 
