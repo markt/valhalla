@@ -352,6 +352,9 @@ message Costing {
     oneof has_speed_penalty_factor {
           float speed_penalty_factor = 95;
         }
+    oneof has_pollution_factor {
+      float pollution_factor = 96;
+    }
   }
 
   oneof has_options {

@@ -62,19 +62,22 @@ public:
     // Create the inner BicycleCost that handles all bicycle-specific logic
     bicycle_cost_ = CreateBicycleCost(costing);
 
-    // Read pollution factor from environment (default 1.0, clamped to [0, 10])
-    // TODO: Move pollution_factor to protobuf Costing.Options for per-request tuning.
-    // For now, process-global env var is sufficient for single-config deployments.
-    const char* env_factor = std::getenv("POLLUTION_FACTOR");
-    if (env_factor) {
-      try {
-        pollution_factor_ = std::stof(std::string(env_factor));
-      } catch (...) {
-        LOG_WARN("Invalid POLLUTION_FACTOR value, using default 1.0");
+    // Read pollution_factor: per-request protobuf > env var > default 1.0
+    const auto& opts = costing.options();
+    if (opts.has_pollution_factor_case() != Costing::Options::HAS_POLLUTION_FACTOR_NOT_SET) {
+      pollution_factor_ = opts.pollution_factor();
+    } else {
+      const char* env_factor = std::getenv("POLLUTION_FACTOR");
+      if (env_factor) {
+        try {
+          pollution_factor_ = std::stof(std::string(env_factor));
+        } catch (...) {
+          LOG_WARN("Invalid POLLUTION_FACTOR value, using default 1.0");
+          pollution_factor_ = 1.0f;
+        }
+      } else {
         pollution_factor_ = 1.0f;
       }
-    } else {
-      pollution_factor_ = 1.0f;
     }
     pollution_factor_ = std::max(0.0f, std::min(10.0f, pollution_factor_));
 
